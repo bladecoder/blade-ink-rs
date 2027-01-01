@@ -221,10 +221,6 @@ fn emit_assignment(
     }
 }
 
-fn emit_expression(expression: &Expression, out: &mut Vec<Value>) {
-    emit_expression_ctx(expression, out, None, None);
-}
-
 fn emit_expression_ctx(
     expression: &Expression,
     out: &mut Vec<Value>,
@@ -291,6 +287,8 @@ fn emit_expression_ctx(
             } else if let Some(path) = context.and_then(|ctx| ctx.qualified_choice_labels.get(name))
             {
                 out.push(json!({"CNT?": path}))
+            } else if context.is_some_and(|ctx| ctx.resolve_list_item(name).is_some()) {
+                out.push(json!({"VAR?": name}))
             } else if name.contains('.') {
                 let knot_qualified = scope
                     .zip(context)
