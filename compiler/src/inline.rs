@@ -390,9 +390,11 @@ pub fn split_inline_divert(content: &str) -> Option<(&str, &str)> {
     }
 }
 
+/// Split the divert that ends a choice line from the text before it. The text keeps its
+/// trailing whitespace, which separates it from the diverted content.
 pub fn split_inline_choice_divert(input: &str) -> Result<(&str, Option<Divert>), CompilerError> {
     if let Some((text, divert_part)) = split_inline_divert(input) {
-        return Ok((text.trim_end(), Some(parse_divert(divert_part)?)));
+        return Ok((text, Some(parse_divert(divert_part)?)));
     }
 
     Ok((input, None))
@@ -401,7 +403,7 @@ pub fn split_inline_choice_divert(input: &str) -> Result<(&str, Option<Divert>),
 pub fn split_text_and_tags(input: &str) -> Result<(String, Vec<DynamicString>), CompilerError> {
     if let Some((text, tag_text)) = input.split_once('#') {
         // There may be multiple tags: `tag1 #tag2 #tag3`
-        let tags = split_hash_tags(tag_text)?;
+        let tags = split_hash_tags(tag_text.trim_end())?;
         return Ok((text.to_owned(), tags));
     }
 

@@ -73,18 +73,9 @@ fn emit_choice(
         }
         branch_nodes.extend(choice.selected_tags.iter().cloned().map(Node::Tag));
         if !body_already_emitted {
-            // Skip the auto-newline only for diverts authored inline on the choice's own
-            // source line: terminal ones, and ones following selected text that keeps the
-            // trailing whitespace needed to join the diverted content. A divert on its own
-            // line always gets the newline.
-            let body_is_terminal_divert = choice.body_divert_is_inline
-                && matches!(
-                    choice.body.first(),
-                    Some(Node::Divert(d)) if d.target == "END" || d.target == "DONE"
-                );
-            let body_is_inline_divert =
-                choice.body_divert_is_inline && selected_text.ends_with(char::is_whitespace);
-            if !body_is_terminal_divert && !body_is_inline_divert {
+            // A divert authored on the choice's own source line continues that line. A divert
+            // on its own line always gets the newline.
+            if !choice.body_divert_is_inline {
                 branch_nodes.push(Node::Newline);
             }
         }

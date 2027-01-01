@@ -204,6 +204,21 @@ fn emit_wrapped_loop_choice_body(
     let mut body_already_emitted = false;
 
     if let Some(selected_text) = &choice.selected_text {
+        // The start content is replayed through the header's "s" container, so only what
+        // follows it on the choice line is left to emit.
+        let (selected_text, selected_tags) = if choice.has_start_content {
+            (
+                selected_text
+                    .strip_prefix(choice.start_text.trim_end())
+                    .unwrap_or_default(),
+                choice
+                    .selected_tags
+                    .strip_prefix(choice.start_tags.as_slice())
+                    .unwrap_or(&choice.selected_tags),
+            )
+        } else {
+            (selected_text.as_str(), choice.selected_tags.as_slice())
+        };
         let recovered_inline_divert = if choice.body.is_empty() {
             recover_selected_text_inline_divert(selected_text)
         } else {
@@ -227,20 +242,12 @@ fn emit_wrapped_loop_choice_body(
                 arguments: Vec::new(),
             }));
             body_already_emitted = true;
-        } else if !choice.has_start_content {
+        } else {
             branch_nodes.extend(tokenize_inline_content(selected_text)?);
         }
-        branch_nodes.extend(choice.selected_tags.iter().cloned().map(Node::Tag));
-        if !body_already_emitted && !choice.has_start_content {
-            let body_is_terminal_divert = matches!(
-                choice.body.as_slice(),
-                [Node::Divert(d)] if d.target == "END" || d.target == "DONE"
-            );
-            let body_is_inline_divert = matches!(choice.body.as_slice(), [Node::Divert(_)])
-                && selected_text.ends_with(char::is_whitespace);
-            if !body_is_terminal_divert && !body_is_inline_divert {
-                branch_nodes.push(Node::Newline);
-            }
+        branch_nodes.extend(selected_tags.iter().cloned().map(Node::Tag));
+        if !body_already_emitted && !choice.body_divert_is_inline {
+            branch_nodes.push(Node::Newline);
         }
     } else if choice.has_choice_only_content
         && !choice.has_start_content
@@ -319,7 +326,6 @@ fn emit_wrapped_loop_choice_body(
         json!({"temp=": "$r"}),
         json!({"->": format!("{}.{}.s", config.choices_prefix, config.header_idx)}),
         Value::Array(vec![json!({"#n": "$r2"})]),
-        json!("\n"),
     ];
     out.append(&mut arr);
     out.push(last);
