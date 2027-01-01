@@ -686,3 +686,41 @@ fn strings_in_choices_test() -> Result<(), StoryError> {
     assert_eq!("test1 test4\n", &story.continue_maximally()?);
     Ok(())
 }
+
+#[test]
+fn choice_text_after_condition_lines_test() -> Result<(), StoryError> {
+    let ink = r##"
+-> visit
+=== visit
++ {visit} {not other}
+  [Return] -> other
+* {visit}
+  {other}
+  Stay[?] here.
+  -> END
+* {visit}
+  Leave
+  -> END
+=== other
+other
+-> visit
+"##;
+    assert_eq!(
+        r##"* Return / Leave
+other
+* Stay? / Leave
+Leave
+"##,
+        common::transcript(ink, &[0, 1])?
+    );
+    assert_eq!(
+        r##"* Return / Leave
+other
+* Stay? / Leave
+Stay here.
+"##,
+        common::transcript(ink, &[0, 0])?
+    );
+
+    Ok(())
+}

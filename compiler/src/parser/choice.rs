@@ -105,11 +105,9 @@ pub fn parse_choice(
                 {
                     break;
                 }
-                choice_text.display_text = peek_trimmed.to_owned();
-                choice_text.start_text = peek_trimmed.to_owned();
-                choice_text.selected_text = Some(peek_trimmed.to_owned());
-                choice_text.has_start_content = true;
-                is_invisible_default = false;
+                choice_text = parse_choice_text(peek_trimmed)?;
+                is_invisible_default =
+                    choice_text.display_text.is_empty() && choice_text.selected_text.is_none();
                 *line_index += 1;
                 break;
             } else {
