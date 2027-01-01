@@ -491,6 +491,31 @@ pub fn find_matching_brace(content: &str, start: usize) -> Option<usize> {
     None
 }
 
+/// Find the ':' that ends the condition of `condition: branches`. A '|' before it means that
+/// the content is a sequence, whose branches may contain conditionals of their own.
+fn find_condition_end(content: &str) -> Option<usize> {
+    let mut depth = 0usize;
+    let mut in_string = false;
+    for (index, ch) in content.char_indices() {
+        match ch {
+            '"' => in_string = !in_string,
+            '{' | '(' => depth += 1,
+            '}' | ')' => depth = depth.saturating_sub(1),
+            ':' if depth == 0 && !in_string => return Some(index),
+            // `||` is the "or" operator.
+            '|' if depth == 0
+                && !in_string
+                && !content[index + 1..].starts_with('|')
+                && !content[..index].ends_with('|') =>
+            {
+                return None;
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 pub fn parse_inline_conditional(
     content: &str,
 ) -> Result<Option<(crate::ast::Condition, &str)>, CompilerError> {
@@ -500,10 +525,10 @@ pub fn parse_inline_conditional(
     }
 
     let inner = &trimmed[1..trimmed.len() - 1];
-    let (condition, branch) = match inner.split_once(':') {
-        Some(parts) => parts,
-        None => return Ok(None),
+    let Some(colon) = find_condition_end(inner) else {
+        return Ok(None);
     };
+    let (condition, branch) = (&inner[..colon], &inner[colon + 1..]);
 
     Ok(Some((
         parse_condition(condition.trim())?,

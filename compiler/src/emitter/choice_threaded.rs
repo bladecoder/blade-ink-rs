@@ -21,7 +21,7 @@ fn emit_choice_block(
                 section.choices,
                 section.continuation_nodes,
                 scope,
-                out.content.len(),
+                out.content.len() + scope.param_offset,
                 next_choice_index,
                 context,
                 fallback_continuation,
@@ -38,7 +38,7 @@ fn emit_choice_block(
                 context,
                 WrappedLoopChoiceBlockConfig {
                     loop_label,
-                    group_index: out.content.len(),
+                    group_index: out.content.len() + scope.param_offset,
                     fallback_continuation,
                 },
             )?;

@@ -649,3 +649,36 @@ fn empty_multiline_conditional_branch_test() -> Result<(), StoryError> {
     assert_eq!("", &story.cont()?);
     Ok(())
 }
+
+#[test]
+fn nested_inline_conditionals_test() -> Result<(), StoryError> {
+    let ink = r##"
+-> k
+=== k
+{a|b|{k: {c|d}}}
+{k: "{k > 1: x|y}." | no}
+{k > 2 || k == 1: or}
+{"a:b"|c}
+{k < 3: -> back}
+-> END
+=== back
+-> k
+"##;
+    assert_eq!(
+        r##"a
+"y."
+or
+"a:b"
+b
+" x."
+c
+c
+" x."
+or
+c
+"##,
+        common::transcript(ink, &[])?
+    );
+
+    Ok(())
+}
