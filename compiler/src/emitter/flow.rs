@@ -43,10 +43,7 @@ fn emit_flow(flow: &Flow, context: &EmitContext) -> Result<Value, CompilerError>
 
     prepend_parameters(&mut container, &flow.parameters);
 
-    if container.content.is_empty() && !flow.children.is_empty() {
-        let target = joined_path(&scope.path, &flow.children[0].name);
-        container.push(json!({"->": target}));
-    }
+    divert_to_first_stitch(&mut container, flow, &scope);
 
     for child in &flow.children {
         container.insert_named(
@@ -68,10 +65,7 @@ fn emit_nested_flow(
 
     prepend_parameters(&mut container, &flow.parameters);
 
-    if container.content.is_empty() && !flow.children.is_empty() {
-        let target = joined_path(&scope.path, &flow.children[0].name);
-        container.push(json!({"->": target}));
-    }
+    divert_to_first_stitch(&mut container, flow, &scope);
 
     for child in &flow.children {
         container.insert_named(
@@ -81,6 +75,17 @@ fn emit_nested_flow(
     }
 
     container.into_json_array(None, Some(flow_count_flags(&scope.path, context)))
+}
+
+/// A flow without content of its own starts at its first stitch, unless that stitch needs
+/// arguments.
+fn divert_to_first_stitch(container: &mut EmittedContainer, flow: &Flow, scope: &EmitScope) {
+    if container.content.is_empty()
+        && let Some(stitch) = flow.children.first()
+        && stitch.parameters.is_empty()
+    {
+        container.push(json!({"->": joined_path(&scope.path, &stitch.name)}));
+    }
 }
 
 fn emit_flow_nodes(
