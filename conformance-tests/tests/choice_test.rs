@@ -686,3 +686,28 @@ fn strings_in_choices_test() -> Result<(), StoryError> {
     assert_eq!("test1 test4\n", &story.continue_maximally()?);
     Ok(())
 }
+
+#[test]
+fn whitespace_before_comment_test() -> Result<(), StoryError> {
+    let ink = r##"
+* [Shove him]   // only once
+  You shove him.
+- Text  // comment
+// whole line
+{true:   // comment
+   yes   // comment
+}
+-> END
+"##;
+    assert_eq!(
+        r##"* Shove him
+
+You shove him.
+Text
+yes
+"##,
+        common::transcript(ink, &[0])?
+    );
+
+    Ok(())
+}

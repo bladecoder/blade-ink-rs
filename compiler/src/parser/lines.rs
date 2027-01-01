@@ -66,7 +66,8 @@ fn strip_block_comments(s: &str) -> String {
     result
 }
 
-/// Strip trailing `// comment` from a line, respecting string literals.
+/// Strip trailing `// comment` from a line, respecting string literals. The whitespace
+/// before the comment is kept, as on a line without a comment.
 fn strip_inline_comment(line: &str) -> &str {
     let mut in_string = false;
     let bytes = line.as_bytes();
@@ -75,7 +76,7 @@ fn strip_inline_comment(line: &str) -> &str {
         match bytes[i] {
             b'"' => in_string = !in_string,
             b'/' if !in_string && i + 1 < bytes.len() && bytes[i + 1] == b'/' => {
-                return line[..i].trim_end();
+                return &line[..i];
             }
             _ => {}
         }
