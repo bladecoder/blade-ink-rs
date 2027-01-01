@@ -79,3 +79,26 @@ fn manual_stitch2_test() -> Result<(), StoryError> {
 
     Ok(())
 }
+
+#[test]
+fn first_stitch_with_parameters_test() -> Result<(), StoryError> {
+    let ink = r##"
+-> knot.stitch(1)
+=== knot
+= stitch(a)
+{a}
+-> other
+=== other
+= first
+first
+-> END
+"##;
+    assert_eq!(
+        r##"1
+first
+"##,
+        common::transcript(ink, &[])?
+    );
+
+    Ok(())
+}
