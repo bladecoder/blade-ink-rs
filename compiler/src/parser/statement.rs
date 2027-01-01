@@ -1,3 +1,10 @@
+/// Author warnings (`TODO: note`) are messages for the writer, never story content.
+fn is_author_warning(trimmed: &str) -> bool {
+    trimmed
+        .strip_prefix("TODO")
+        .is_some_and(|rest| rest.trim_start().starts_with(':'))
+}
+
 pub fn parse_statement(
     lines: &[Line<'_>],
     line_index: &mut usize,
@@ -8,7 +15,7 @@ pub fn parse_statement(
     // 1-based line number for error messages; captured before any sub-parser advances the index.
     let ln = *line_index + 1;
 
-    if trimmed.is_empty() || trimmed.starts_with("//") {
+    if trimmed.is_empty() || trimmed.starts_with("//") || is_author_warning(trimmed) {
         *line_index += 1;
         return Ok(ParsedStatement::Nodes(Vec::new()));
     }
@@ -157,7 +164,7 @@ pub fn parse_statement(
             }
             gather_content = next;
         }
-        if gather_content.is_empty() {
+        if gather_content.is_empty() || is_author_warning(gather_content) {
             return Ok(ParsedStatement::Nodes(vec![Node::GatherPoint]));
         }
 
@@ -172,6 +179,11 @@ pub fn parse_statement(
             }
         } else {
             (None, gather_content)
+        };
+        let gather_content = if is_author_warning(gather_content) {
+            ""
+        } else {
+            gather_content
         };
 
         // Handle "- * choice" or "- + choice": a gather point immediately followed by a

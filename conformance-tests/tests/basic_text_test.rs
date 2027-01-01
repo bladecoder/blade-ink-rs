@@ -37,3 +37,27 @@ fn twolines_test() -> Result<(), StoryError> {
 
     Ok(())
 }
+
+#[test]
+fn author_todo_lines_are_not_content_test() -> Result<(), StoryError> {
+    let ink_source = "
+TODO: top
+Start
+TODO : spaced
+* Choice
+  TODO: body
+  Body
+- TODO: gather
+- (label) TODO: labelled gather
+TODOs: kept
+-> END
+";
+    let json_string = Compiler::new().compile(ink_source).unwrap();
+    let mut story = Story::new(&json_string)?;
+
+    assert_eq!("Start\n", &story.continue_maximally()?);
+    story.choose_choice_index(0)?;
+    assert_eq!("Choice\nBody\nTODOs: kept\n", &story.continue_maximally()?);
+
+    Ok(())
+}
