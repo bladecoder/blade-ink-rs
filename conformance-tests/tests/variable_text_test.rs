@@ -327,3 +327,16 @@ fn weave_within_sequence_test() -> Result<(), StoryError> {
     assert_eq!("choice\nnextline\n", &story.continue_maximally()?);
     Ok(())
 }
+
+#[test]
+fn shuffle_modifiers_in_any_order_test() -> Result<(), StoryError> {
+    let compile = |mode: &str| {
+        let ink_source = format!("{{ {mode}:\n- a\n- b\n- c\n}}\n-> END\n");
+        Compiler::new().compile(&ink_source).unwrap()
+    };
+
+    assert_eq!(compile("stopping shuffle"), compile("shuffle stopping"));
+    assert_eq!(compile("shuffle once"), compile("once shuffle"));
+
+    Ok(())
+}
