@@ -101,22 +101,8 @@ pub fn tokenize_inline_content(content: &str) -> Result<Vec<Node>, CompilerError
             }
 
             let inline = &content[index..=end];
-            if let Some((condition, branch_text)) = parse_inline_conditional(inline)? {
-                // Split on top-level '|' to get optional false branch.
-                let branches: Vec<&str> = split_top_level_pipe(branch_text);
-                // Use trim_end (not trim) to preserve the leading space that authors
-                // write after ':' — inklecate keeps it as part of the text token.
-                let when_true = tokenize_inline_content(branches[0].trim_end())?;
-                let when_false = if branches.len() > 1 {
-                    Some(tokenize_inline_content(branches[1].trim_end())?)
-                } else {
-                    None
-                };
-                nodes.push(Node::Conditional {
-                    condition,
-                    when_true,
-                    when_false,
-                });
+            if let Some(conditional) = parse_inline_conditional_node(inline)? {
+                nodes.push(conditional);
             } else if let Some(sequence) = parse_inline_sequence(&content[index + 1..end])? {
                 nodes.push(Node::Sequence(sequence));
             } else {
@@ -161,7 +147,9 @@ pub fn parse_dynamic_string(input: &str) -> Result<DynamicString, CompilerError>
             }
 
             let inner = &input[index + 1..end];
-            if let Some(sequence) = parse_inline_sequence(inner)? {
+            if let Some(conditional) = parse_inline_conditional_node(&input[index..=end])? {
+                parts.push(DynamicStringPart::Conditional(Box::new(conditional)));
+            } else if let Some(sequence) = parse_inline_sequence(inner)? {
                 parts.push(DynamicStringPart::Sequence(sequence));
             } else {
                 parts.push(DynamicStringPart::Expression(parse_expression(inner)?));
@@ -489,6 +477,27 @@ pub fn find_matching_brace(content: &str, start: usize) -> Option<usize> {
         }
     }
     None
+}
+
+fn parse_inline_conditional_node(content: &str) -> Result<Option<Node>, CompilerError> {
+    let Some((condition, branch_text)) = parse_inline_conditional(content)? else {
+        return Ok(None);
+    };
+    // Split on top-level '|' to get optional false branch.
+    let branches: Vec<&str> = split_top_level_pipe(branch_text);
+    // Use trim_end (not trim) to preserve the leading space that authors
+    // write after ':' — inklecate keeps it as part of the text token.
+    let when_true = tokenize_inline_content(branches[0].trim_end())?;
+    let when_false = if branches.len() > 1 {
+        Some(tokenize_inline_content(branches[1].trim_end())?)
+    } else {
+        None
+    };
+    Ok(Some(Node::Conditional {
+        condition,
+        when_true,
+        when_false,
+    }))
 }
 
 /// Find the ':' that ends the condition of `condition: branches`. A '|' before it means that
