@@ -23,6 +23,37 @@ pub fn next_all(story: &mut Story, text: &mut Vec<String>) -> Result<(), StoryEr
     Ok(())
 }
 
+/// Play `ink`, taking `choices` in turn, and return everything the player sees: text, tags
+/// (`# tag`) and choices (`* first / second`).
+pub fn transcript(ink: &str, choices: &[usize]) -> Result<String, StoryError> {
+    let mut story = Story::new(&Compiler::new().compile(ink).unwrap())?;
+    let mut out = String::new();
+    let mut choices = choices.iter();
+
+    loop {
+        while story.can_continue() {
+            out.push_str(&story.cont()?);
+            for tag in story.get_current_tags()? {
+                out.push_str(&format!("# {tag}\n"));
+            }
+        }
+        assert!(!story.has_error(), "{:?}", story.get_current_errors());
+
+        let texts: Vec<String> = story
+            .get_current_choices()
+            .iter()
+            .map(|choice| choice.text.clone())
+            .collect();
+        if !texts.is_empty() {
+            out.push_str(&format!("* {}\n", texts.join(" / ")));
+        }
+        match choices.next() {
+            Some(index) => story.choose_choice_index(*index)?,
+            None => return Ok(out),
+        }
+    }
+}
+
 pub fn join_text(text: &[String]) -> String {
     let mut sb = String::new();
 

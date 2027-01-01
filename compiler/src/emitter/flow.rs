@@ -228,12 +228,38 @@ fn collect_qualified_choice_labels_for_scope(
     }
 }
 
+/// Add the labels found inside a labelled gather. The generated `g-N` containers of the gather
+/// are hoisted next to it when it's emitted, so the labels inside them move as well.
+fn extend_with_hoisted_labels(
+    labels: &mut BTreeMap<String, String>,
+    nested_labels: BTreeMap<String, String>,
+    scope: &EmitScope,
+    gather_scope: &EmitScope,
+) {
+    let nested_prefix = format!("{}.", gather_scope.path);
+    for (label, path) in nested_labels {
+        let path = path
+            .strip_prefix(&nested_prefix)
+            .and_then(|suffix| {
+                let first = suffix.split('.').next()?;
+                first
+                    .strip_prefix("g-")?
+                    .parse::<usize>()
+                    .ok()
+                    .map(|_| format!("{}.{}", scope.path, suffix))
+            })
+            .unwrap_or(path);
+        labels.insert(label, path);
+    }
+}
+
 fn collect_choice_labels_recursive(
     nodes: &[Node],
     scope: &EmitScope,
     labels: &mut BTreeMap<String, String>,
     choice_index: &mut usize,
 ) {
+    let mut is_first_gather = true;
     let mut i = 0;
     while i < nodes.len() {
         match &nodes[i] {
@@ -318,21 +344,7 @@ fn collect_choice_labels_recursive(
                         &mut nested_labels,
                         &mut child_index,
                     );
-                    let nested_prefix = format!("{}.", sub_scope.path);
-                    for (nested_label, path) in nested_labels {
-                        let path = path
-                            .strip_prefix(&nested_prefix)
-                            .and_then(|suffix| {
-                                let first = suffix.split('.').next()?;
-                                first
-                                    .strip_prefix("g-")?
-                                    .parse::<usize>()
-                                    .ok()
-                                    .map(|_| format!("{}.{}", scope.path, suffix))
-                            })
-                            .unwrap_or(path);
-                        labels.insert(nested_label, path);
-                    }
+                    extend_with_hoisted_labels(labels, nested_labels, scope, &sub_scope);
                     return;
                 }
                 let body_end = nodes[i + 1..]
@@ -348,12 +360,19 @@ fn collect_choice_labels_recursive(
                         )
                     })
                     .map_or(nodes.len(), |offset| i + 1 + offset);
+                let mut nested_labels = BTreeMap::new();
                 collect_choice_labels_recursive(
                     &nodes[i + 1..body_end],
                     &sub_scope,
-                    labels,
+                    &mut nested_labels,
                     &mut child_index,
                 );
+                if is_first_gather {
+                    extend_with_hoisted_labels(labels, nested_labels, scope, &sub_scope);
+                    is_first_gather = false;
+                } else {
+                    labels.extend(nested_labels);
+                }
                 i = body_end;
             }
             _ => {

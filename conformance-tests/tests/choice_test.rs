@@ -686,3 +686,78 @@ fn strings_in_choices_test() -> Result<(), StoryError> {
     assert_eq!("test1 test4\n", &story.continue_maximally()?);
     Ok(())
 }
+
+#[test]
+fn labels_before_an_empty_gather_test() -> Result<(), StoryError> {
+    let ink = r##"
+-> guard.talk
+=== guard
+= talk
+- (opts) The guard waits.
+* [Pull a face] -> guard.talk.shove
+* (shove) [Shove]
+  You shove.
+* {guard.talk.shove} [Grapple] You grapple.
+-
+* (run) {shove} Run
+* (stay) Stay
+-
+{guard.talk.run} {stay}
+{not run: -> opts}
+-> END
+"##;
+    assert_eq!(
+        r##"The guard waits.
+* Pull a face / Shove
+
+You shove.
+* Run / Stay
+Run
+1 0
+"##,
+        common::transcript(ink, &[0, 0])?
+    );
+    assert_eq!(
+        r##"The guard waits.
+* Pull a face / Shove
+You shove.
+* Run / Stay
+Stay
+0 1
+The guard waits.
+* Pull a face / Grapple
+You grapple.
+* Run
+Run
+1 1
+"##,
+        common::transcript(ink, &[1, 1, 1, 0])?
+    );
+    let ink = r##"
+-> k
+=== k
+- (first)
+* A
+* B
+-
+Middle.
+- (second)
+* (c) C
+* D
+-
+{c} {k.c} End.
+-> END
+"##;
+    assert_eq!(
+        r##"* A / B
+A
+Middle.
+* C / D
+C
+1 1 End.
+"##,
+        common::transcript(ink, &[0, 0])?
+    );
+
+    Ok(())
+}
