@@ -127,9 +127,8 @@ fn build_wrapped_loop_choice_block(
 
     Ok(ThreadedChoiceOutput {
         group: choices_group,
-        group_name: Some(loop_label.to_owned()),
+        group_name: loop_label.to_owned(),
         continuation: continuation_value.map(|value| (g_name, value)),
-        continuation_placement: ThreadedContinuationPlacement::OutsideGroup,
     })
 }
 
