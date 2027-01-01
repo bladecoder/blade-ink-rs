@@ -197,3 +197,44 @@ LIST l = A, (B), (C), (D), E
     }
     Ok(())
 }
+
+#[test]
+fn qualified_list_items_test() -> Result<(), Box<dyn Error>> {
+    let ink_source = "
+LIST rank = recruit, soldier, captain
+VAR current = rank.recruit
+~ current += 1
+{current}
+~ current = rank.captain
+{current}
+{rank.recruit < rank.captain: lower|higher}
+-> END
+";
+    let json_string = Compiler::new().compile(ink_source).unwrap();
+    let mut story = Story::new(&json_string)?;
+
+    assert_eq!("soldier\ncaptain\nlower\n", &story.continue_maximally()?);
+
+    Ok(())
+}
+
+#[test]
+fn remove_item_from_global_list_test() -> Result<(), Box<dyn Error>> {
+    let ink_source = "
+LIST letters = a, b, c
+VAR bare = (a)
+VAR qualified = (letters.a, letters.c)
+~ bare += b
+~ bare -= a
+{bare}
+~ qualified -= a
+{qualified} {LIST_VALUE(qualified)}
+-> END
+";
+    let json_string = Compiler::new().compile(ink_source).unwrap();
+    let mut story = Story::new(&json_string)?;
+
+    assert_eq!("b\nc 3\n", &story.continue_maximally()?);
+
+    Ok(())
+}
