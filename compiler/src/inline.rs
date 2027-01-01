@@ -151,6 +151,14 @@ pub fn parse_dynamic_string(input: &str) -> Result<DynamicString, CompilerError>
     let mut chars = input.char_indices().peekable();
 
     while let Some((index, ch)) = chars.next() {
+        // \X is an escape sequence: keep the next character literally.
+        if ch == '\\' {
+            if let Some((_, next_ch)) = chars.next() {
+                text.push(next_ch);
+            }
+            continue;
+        }
+
         if ch == '{' {
             let end = find_matching_brace(input, index).ok_or_else(|| {
                 CompilerError::invalid_source("unterminated inline brace expression".to_owned())
@@ -399,7 +407,9 @@ pub fn split_inline_choice_divert(input: &str) -> Result<(&str, Option<Divert>),
 }
 
 pub fn split_text_and_tags(input: &str) -> Result<(String, Vec<DynamicString>), CompilerError> {
-    if let Some((text, tag_text)) = input.split_once('#') {
+    let tag_start = unescaped_char_indices(input).find(|&(_, ch)| ch == '#');
+    if let Some((index, _)) = tag_start {
+        let (text, tag_text) = (&input[..index], &input[index + 1..]);
         // There may be multiple tags: `tag1 #tag2 #tag3`
         let tags = split_hash_tags(tag_text)?;
         return Ok((text.to_owned(), tags));
@@ -417,7 +427,7 @@ fn split_hash_tags(input: &str) -> Result<Vec<DynamicString>, CompilerError> {
         // Find the next # that is not inside braces
         let mut depth = 0usize;
         let mut split_at = None;
-        for (i, ch) in rest.char_indices() {
+        for (i, ch) in unescaped_char_indices(rest) {
             match ch {
                 '{' => depth += 1,
                 '}' => depth = depth.saturating_sub(1),
@@ -474,9 +484,23 @@ pub fn split_top_level_pipe(input: &str) -> Vec<&str> {
     result
 }
 
+/// Like `char_indices`, but skips escape sequences such as `\{` or `\#`.
+fn unescaped_char_indices(input: &str) -> impl Iterator<Item = (usize, char)> + '_ {
+    let mut chars = input.char_indices();
+    std::iter::from_fn(move || {
+        loop {
+            let (index, ch) = chars.next()?;
+            if ch != '\\' {
+                return Some((index, ch));
+            }
+            chars.next();
+        }
+    })
+}
+
 pub fn find_matching_brace(content: &str, start: usize) -> Option<usize> {
     let mut depth = 0;
-    for (index, ch) in content[start..].char_indices() {
+    for (index, ch) in unescaped_char_indices(&content[start..]) {
         match ch {
             '{' => depth += 1,
             '}' => {
