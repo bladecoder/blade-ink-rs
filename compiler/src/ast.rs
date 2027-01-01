@@ -56,6 +56,7 @@ pub enum Expression {
 #[derive(Debug, Clone, PartialEq)]
 pub enum DynamicStringPart {
     Text(String),
+    Glue,
     Expression(Expression),
     Sequence(Sequence),
 }
