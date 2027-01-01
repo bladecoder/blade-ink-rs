@@ -104,11 +104,10 @@ pub fn tokenize_inline_content(content: &str) -> Result<Vec<Node>, CompilerError
             if let Some((condition, branch_text)) = parse_inline_conditional(inline)? {
                 // Split on top-level '|' to get optional false branch.
                 let branches: Vec<&str> = split_top_level_pipe(branch_text);
-                // Use trim_end (not trim) to preserve the leading space that authors
-                // write after ':' — inklecate keeps it as part of the text token.
-                let when_true = tokenize_inline_content(branches[0].trim_end())?;
+                // Keep the whitespace around the branches: inklecate makes it part of the text.
+                let when_true = tokenize_inline_content(branches[0])?;
                 let when_false = if branches.len() > 1 {
-                    Some(tokenize_inline_content(branches[1].trim_end())?)
+                    Some(tokenize_inline_content(branches[1])?)
                 } else {
                     None
                 };
@@ -540,6 +539,13 @@ pub fn parse_inline_sequence(content: &str) -> Result<Option<Sequence>, Compiler
         (SequenceMode::Stopping, false, content)
     };
 
+    // Whitespace around the branches is part of their text, except what directly follows
+    // the opening brace.
+    let rest = if explicit_mode {
+        rest
+    } else {
+        rest.trim_start()
+    };
     let parts = split_top_level_pipe(rest);
     // A sequence needs at least 2 branches, UNLESS an explicit mode prefix was
     // given (e.g. {! ->tunnel->}), in which case a single branch is valid.
@@ -552,7 +558,7 @@ pub fn parse_inline_sequence(content: &str) -> Result<Option<Sequence>, Compiler
 
     let mut branches = Vec::new();
     for part in parts {
-        branches.push(tokenize_inline_content(part.trim())?);
+        branches.push(tokenize_inline_content(part)?);
     }
 
     Ok(Some(Sequence { mode, branches }))

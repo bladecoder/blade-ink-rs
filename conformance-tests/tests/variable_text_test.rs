@@ -327,3 +327,49 @@ fn weave_within_sequence_test() -> Result<(), StoryError> {
     assert_eq!("choice\nnextline\n", &story.continue_maximally()?);
     Ok(())
 }
+
+#[test]
+fn whitespace_around_inline_branches_test() -> Result<(), StoryError> {
+    let ink = r##"
+-> k
+=== k
+{ one | two | }three
+{&a | b }{k > 1: c | d }e
+{k < 3: -> back}
+-> END
+=== back
+-> k
+"##;
+    assert_eq!(
+        r##"one three
+a d e
+two three
+b c e
+three
+a c e
+"##,
+        common::transcript(ink, &[])?
+    );
+    let ink = r##"
+-> k
+=== k
+- (opts)
++ [Ask] Asking.
+-
+{ -> opts | }
+Bored.
+-> END
+"##;
+    assert_eq!(
+        r##"* Ask
+Asking.
+* Ask
+Asking.
+
+Bored.
+"##,
+        common::transcript(ink, &[0, 0])?
+    );
+
+    Ok(())
+}
