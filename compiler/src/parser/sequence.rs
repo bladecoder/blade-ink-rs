@@ -26,8 +26,8 @@ pub fn parse_sequence_mode(input: &str) -> Result<SequenceMode, CompilerError> {
         "once" => Ok(SequenceMode::Once),
         "cycle" => Ok(SequenceMode::Cycle),
         "shuffle" => Ok(SequenceMode::Shuffle),
-        "shuffle once" => Ok(SequenceMode::ShuffleOnce),
-        "stopping shuffle" => Ok(SequenceMode::ShuffleStopping),
+        "shuffle once" | "once shuffle" => Ok(SequenceMode::ShuffleOnce),
+        "shuffle stopping" | "stopping shuffle" => Ok(SequenceMode::ShuffleStopping),
         _ => Err(CompilerError::unsupported_feature(format!(
             "unsupported sequence mode '{input}'"
         ))),
