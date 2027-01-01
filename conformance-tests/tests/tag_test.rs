@@ -140,3 +140,38 @@ A {red #red|white #white|blue #blue|green #green} sequence.
 
     Ok(())
 }
+
+#[test]
+fn escaped_characters_in_tags_test() -> Result<(), StoryError> {
+    let ink_source = r#"
+# show \{ "x": 1 \} \# not a tag
+Hi # first \{ a: 1 \} # second
+* [Pick \{ me \} # choice \{ 1 \}] Done
+-> END
+"#;
+    let json_string = Compiler::new().compile(ink_source).unwrap();
+    let mut story = Story::new(&json_string)?;
+
+    assert_eq!("Hi\n", story.cont()?);
+    assert_eq!(
+        vec![r#"show { "x": 1 } # not a tag"#, "first { a: 1 }", "second"],
+        story.get_current_tags()?
+    );
+
+    let choices = story.get_current_choices();
+    assert_eq!("Pick { me }", choices[0].text);
+    assert_eq!(vec!["choice { 1 }"], choices[0].tags);
+
+    Ok(())
+}
+
+#[test]
+fn escaped_braces_in_string_literal_test() -> Result<(), StoryError> {
+    let ink_source = "VAR v = 1\n~ v = \"a \\{ b \\}\"\n{v}\n-> END\n";
+    let json_string = Compiler::new().compile(ink_source).unwrap();
+    let mut story = Story::new(&json_string)?;
+
+    assert_eq!("a { b }\n", story.cont()?);
+
+    Ok(())
+}

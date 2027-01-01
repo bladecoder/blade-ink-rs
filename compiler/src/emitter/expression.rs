@@ -543,15 +543,7 @@ fn emit_choice_text_segment(
         let dynamic = parse_dynamic_string(text).unwrap_or_else(|_| DynamicString {
             parts: vec![DynamicStringPart::Text(text.to_owned())],
         });
-        let has_inline = dynamic
-            .parts
-            .iter()
-            .any(|p| !matches!(p, DynamicStringPart::Text(_)));
-        if has_inline {
-            emit_dynamic_string_parts(&dynamic.parts, out, scope, context)?;
-        } else {
-            out.push(json!(format!("^{text}")));
-        }
+        emit_dynamic_string_parts(&dynamic.parts, out, scope, context)?;
     }
     for tag in tags {
         emit_tag(tag, out, scope, context)?;
@@ -575,15 +567,7 @@ fn emit_choice_text_content(
         let dynamic = parse_dynamic_string(text).unwrap_or_else(|_| DynamicString {
             parts: vec![DynamicStringPart::Text(text.to_owned())],
         });
-        let has_inline = dynamic
-            .parts
-            .iter()
-            .any(|p| !matches!(p, DynamicStringPart::Text(_)));
-        if has_inline {
-            emit_dynamic_string_parts(&dynamic.parts, out, scope, context)?;
-        } else {
-            out.push(json!(format!("^{text}")));
-        }
+        emit_dynamic_string_parts(&dynamic.parts, out, scope, context)?;
     }
     for tag in tags {
         emit_tag(tag, out, scope, context)?;
