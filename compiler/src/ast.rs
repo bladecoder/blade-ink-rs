@@ -58,6 +58,7 @@ pub enum DynamicStringPart {
     Text(String),
     Expression(Expression),
     Sequence(Sequence),
+    Conditional(Box<Node>),
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]

@@ -69,6 +69,10 @@ impl RuntimePath {
         }
     }
 
+    fn relative_from(&self, origin: &Self) -> String {
+        self.resolve_from(origin).relative_to(origin).to_string()
+    }
+
     fn compact_from(&self, origin: &Self) -> String {
         let absolute = self.resolve_from(origin);
         let absolute_string = absolute.to_string();
@@ -107,7 +111,10 @@ fn embedded_container_name(value: &Value) -> Option<&str> {
         .as_str()
 }
 
-fn compact_path_fields(value: &mut Value, origin: &RuntimePath) {
+/// Formats a path as seen from the object that holds it.
+type PathFormat = fn(&RuntimePath, &RuntimePath) -> String;
+
+fn rewrite_path_fields(value: &mut Value, origin: &RuntimePath, format: PathFormat) {
     let Value::Object(map) = value else {
         return;
     };
@@ -124,11 +131,15 @@ fn compact_path_fields(value: &mut Value, origin: &RuntimePath) {
             continue;
         };
         let parsed = RuntimePath::parse(target_path, target_path.starts_with('.'));
-        *target = Value::String(parsed.compact_from(origin));
+        *target = Value::String(format(&parsed, origin));
     }
 }
 
-fn compact_container_paths(value: &mut Value, container_path: &RuntimePath) {
+fn rewrite_container_paths(
+    value: &mut Value,
+    container_path: &RuntimePath,
+    format: PathFormat,
+) {
     let Value::Array(values) = value else {
         return;
     };
@@ -143,9 +154,9 @@ fn compact_container_paths(value: &mut Value, container_path: &RuntimePath) {
                 .unwrap_or_else(|| index.to_string()),
         );
         if child.is_array() {
-            compact_container_paths(child, &child_path);
+            rewrite_container_paths(child, &child_path, format);
         } else {
-            compact_path_fields(child, &child_path);
+            rewrite_path_fields(child, &child_path, format);
         }
     }
 
@@ -156,12 +167,12 @@ fn compact_container_paths(value: &mut Value, container_path: &RuntimePath) {
         if name == "#f" || name == "#n" || !child.is_array() {
             continue;
         }
-        compact_container_paths(child, &container_path.appended(name.clone()));
+        rewrite_container_paths(child, &container_path.appended(name.clone()), format);
     }
 }
 
 fn compact_story_paths(root: &mut Value) {
-    compact_container_paths(root, &RuntimePath::absolute(""));
+    rewrite_container_paths(root, &RuntimePath::absolute(""), RuntimePath::compact_from);
 }
 
 #[cfg(test)]
@@ -216,9 +227,10 @@ mod tests {
             }
         ]);
 
-        compact_container_paths(
+        rewrite_container_paths(
             &mut container,
             &RuntimePath::absolute("long_knot_name.0"),
+            RuntimePath::compact_from,
         );
 
         assert_eq!(

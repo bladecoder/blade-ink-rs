@@ -327,3 +327,72 @@ fn weave_within_sequence_test() -> Result<(), StoryError> {
     assert_eq!("choice\nnextline\n", &story.continue_maximally()?);
     Ok(())
 }
+
+#[test]
+fn nested_inline_sequences_test() -> Result<(), StoryError> {
+    let ink = r##"
+-> mole(1)
+=== mole(turn)
+{first|{&second|third} and {&fourth|fifth}}.
+{stopping:
+- One.
+- {turn < 3: Two|Three}.
+}
+{turn:
+- 1: {~hot|hot} {turn > 1: no|start}
+- else: {~cold|cold} {turn > 2: end|middle}
+}
++ [{&Hit {&left|right}|Smash} it] -> mole(turn + 1)
+"##;
+    assert_eq!(
+        r##"first.
+One.
+hot start
+* Hit left it
+second and fourth.
+Two.
+cold middle
+* Smash it
+third and fifth.
+Three.
+cold end
+* Hit right it
+second and fourth.
+Three.
+cold end
+* Smash it
+"##,
+        common::transcript(ink, &[0, 0, 0])?
+    );
+
+    Ok(())
+}
+
+#[test]
+fn inline_logic_in_strings_test() -> Result<(), StoryError> {
+    let ink = r##"
+VAR text = ""
+-> k
+=== k
+~ text = "{&red|blue} {k > 1: {k}|no}"
+{text} {"{k > 1: x|y}" == "x": same} # tag {k > 1: {text}|no} {&p|q}
++ {k < 3} [Go {k > 1: again {&x|y}|on}] -> back
++ -> END
+=== back
+-> k
+"##;
+    assert_eq!(
+        r##"red no
+# tag no p
+* Go on
+blue 2
+# tag blue 2 q
+* Go  again x
+red 3
+# tag red 3 p
+"##,
+        common::transcript(ink, &[0, 0])?
+    );
+
+    Ok(())
+}

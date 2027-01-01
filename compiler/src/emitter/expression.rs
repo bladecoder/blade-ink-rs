@@ -79,8 +79,11 @@ fn emit_sequence(
 
     let mut named = Map::new();
     for (index, branch) in sequence.branches.iter().enumerate() {
-        let branch_scope =
-            scope.at_path(joined_path(&sequence_path, format!("s{index}")));
+        // Every branch starts with a "pop", which shifts its content by one.
+        let branch_scope = EmitScope {
+            param_offset: 1,
+            ..scope.at_path(joined_path(&sequence_path, format!("s{index}")))
+        };
         let mut branch_container = emit_nodes(branch, &branch_scope, context)?;
         branch_container.content.insert(0, json!("pop"));
         branch_container.push(json!({"->": joined_path(&sequence_path, rejoin_index)}));
@@ -242,12 +245,10 @@ fn emit_expression_ctx(
             });
             out.push(json!("str"));
             // If there are no expression parts (plain string or empty), emit as literal text
-            let has_expressions = dynamic.parts.iter().any(|p| {
-                matches!(
-                    p,
-                    DynamicStringPart::Expression(_) | DynamicStringPart::Sequence(_)
-                )
-            });
+            let has_expressions = dynamic
+                .parts
+                .iter()
+                .any(|p| !matches!(p, DynamicStringPart::Text(_)));
             if !has_expressions {
                 // Plain string (possibly empty) — emit as single text token
                 let text: String = dynamic
@@ -276,10 +277,14 @@ fn emit_expression_ctx(
                             out.push(json!("out"));
                             out.push(json!("/ev"));
                         }
-                        DynamicStringPart::Sequence(_) => {
-                            // Sequences inside string literals not supported here; emit raw
-                            out.push(json!(format!("^{value}")));
-                        }
+                        DynamicStringPart::Sequence(sequence) => out.push(
+                            emit_detached_node(Node::Sequence(sequence.clone()), scope, context)
+                                .unwrap_or_else(|| json!(format!("^{value}"))),
+                        ),
+                        DynamicStringPart::Conditional(conditional) => out.push(
+                            emit_detached_node(conditional.as_ref().clone(), scope, context)
+                                .unwrap_or_else(|| json!(format!("^{value}"))),
+                        ),
                     }
                 }
             }
@@ -448,6 +453,27 @@ fn emit_expression_ctx(
     }
 }
 
+/// Emit a node in a container of its own with relative inner paths, for the places where the
+/// index of the container in its parent isn't known. Global declarations have no scope and
+/// can't run inline logic: they get `None`.
+fn emit_detached_node(
+    node: Node,
+    scope: Option<&EmitScope>,
+    context: Option<&EmitContext>,
+) -> Option<Value> {
+    const DETACHED_PATH: &str = "<detached>";
+    let scope = scope?.at_path(DETACHED_PATH.to_owned());
+    let mut container = emit_nodes(&[node], &scope, context?)
+        .and_then(|container| container.into_json_array(None, None))
+        .ok()?;
+    rewrite_container_paths(
+        &mut container,
+        &RuntimePath::absolute(DETACHED_PATH),
+        RuntimePath::relative_from,
+    );
+    Some(container)
+}
+
 fn emit_call_argument(
     function_name: &str,
     arg_index: usize,
@@ -509,6 +535,10 @@ fn emit_dynamic_string_parts(
                 out.len() + scope.param_offset,
                 context,
             )?);
+            emit_dynamic_string_parts(&parts[1..], out, scope, context)
+        }
+        DynamicStringPart::Conditional(conditional) => {
+            out.extend(emit_detached_node(conditional.as_ref().clone(), Some(scope), Some(context)));
             emit_dynamic_string_parts(&parts[1..], out, scope, context)
         }
     }
