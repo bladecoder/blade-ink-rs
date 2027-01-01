@@ -686,3 +686,100 @@ fn strings_in_choices_test() -> Result<(), StoryError> {
     assert_eq!("test1 test4\n", &story.continue_maximally()?);
     Ok(())
 }
+
+#[test]
+fn content_after_choice_text_test() -> Result<(), StoryError> {
+    let ink = r##"
+-> start
+=== start
+* One -> next
+* Two[?] and a half. -> next
+* Three[] and more. -> next
+* [Four] -> next
+* Five[!] -> next
+* Six
+  -> next
+=== next
+next.
+-> END
+"##;
+    assert_eq!(
+        r##"* One / Two? / Three / Four / Five! / Six
+One next.
+"##,
+        common::transcript(ink, &[0])?
+    );
+    assert_eq!(
+        r##"* One / Two? / Three / Four / Five! / Six
+Two and a half. next.
+"##,
+        common::transcript(ink, &[1])?
+    );
+    assert_eq!(
+        r##"* One / Two? / Three / Four / Five! / Six
+Three and more. next.
+"##,
+        common::transcript(ink, &[2])?
+    );
+    assert_eq!(
+        r##"* One / Two? / Three / Four / Five! / Six
+next.
+"##,
+        common::transcript(ink, &[3])?
+    );
+    assert_eq!(
+        r##"* One / Two? / Three / Four / Five! / Six
+Five next.
+"##,
+        common::transcript(ink, &[4])?
+    );
+    assert_eq!(
+        r##"* One / Two? / Three / Four / Five! / Six
+Six
+next.
+"##,
+        common::transcript(ink, &[5])?
+    );
+    let ink = r##"
+- (loop)
+* 'Hmm?'[] you reply.
+* Well[...], I begin. #loud
+* Go -> next
+* Stay
+- Done.
+-> END
+=== next
+next.
+-> END
+"##;
+    assert_eq!(
+        r##"* 'Hmm?' / Well... / Go / Stay
+'Hmm?' you reply.
+Done.
+"##,
+        common::transcript(ink, &[0])?
+    );
+    assert_eq!(
+        r##"* 'Hmm?' / Well... / Go / Stay
+Well, I begin.
+# loud
+Done.
+"##,
+        common::transcript(ink, &[1])?
+    );
+    assert_eq!(
+        r##"* 'Hmm?' / Well... / Go / Stay
+Go next.
+"##,
+        common::transcript(ink, &[2])?
+    );
+    assert_eq!(
+        r##"* 'Hmm?' / Well... / Go / Stay
+Stay
+Done.
+"##,
+        common::transcript(ink, &[3])?
+    );
+
+    Ok(())
+}

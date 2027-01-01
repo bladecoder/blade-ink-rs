@@ -7,10 +7,7 @@ use super::inline::parse_divert_line;
 
 use super::{
     Line, ParsedStatement,
-    inline::{
-        parse_condition, parse_divert, split_inline_choice_divert, split_inline_divert,
-        split_text_and_tags,
-    },
+    inline::{parse_condition, parse_divert, split_inline_choice_divert, split_text_and_tags},
 };
 
 pub struct ParsedChoiceText {
@@ -358,17 +355,13 @@ pub fn parse_choice_text(input: &str) -> Result<ParsedChoiceText, CompilerError>
     if let Some((before, after)) = trimmed.split_once("[]") {
         let display = before.trim_end().to_owned();
         let raw_suffix = after.trim_start();
-        let had_space_before_inline_divert = split_inline_divert(raw_suffix)
-            .and_then(|(text, _)| text.chars().last())
-            .is_some_and(char::is_whitespace);
         let (suffix, inline_target) = split_inline_choice_divert(raw_suffix)?;
-        let suffix = if inline_target.is_some() && had_space_before_inline_divert {
-            format!("{suffix} ")
-        } else {
-            suffix.to_owned()
-        };
+        let has_space_before_divert =
+            inline_target.is_some() && after.starts_with(char::is_whitespace);
         let (start_text, start_tags) = split_text_and_tags(&display)?;
-        let selected = if suffix.is_empty() {
+        let selected = if suffix.is_empty() && has_space_before_divert {
+            Some(format!("{display} "))
+        } else if suffix.is_empty() {
             Some(display.clone())
         } else if suffix.starts_with(|c: char| c.is_ascii_punctuation() && c != '"' && c != '\'') {
             Some(format!("{display}{suffix}"))
@@ -398,8 +391,10 @@ pub fn parse_choice_text(input: &str) -> Result<ParsedChoiceText, CompilerError>
         let close = open + 1 + close_rel;
         let start = &trimmed[..open];
         let choice_only = trimmed[open + 1..close].trim();
-        let end = trimmed[close + 1..].trim_start();
-        let (end, inline_target) = split_inline_choice_divert(end)?;
+        let raw_end = &trimmed[close + 1..];
+        let (end, inline_target) = split_inline_choice_divert(raw_end.trim_start())?;
+        let has_space_before_divert =
+            inline_target.is_some() && raw_end.starts_with(char::is_whitespace);
         let (start_text, start_tags) = split_text_and_tags(start)?;
         let (choice_only_text, choice_only_tags) = split_text_and_tags(choice_only)?;
         let (end_text, end_tags) = split_text_and_tags(end)?;
@@ -417,7 +412,9 @@ pub fn parse_choice_text(input: &str) -> Result<ParsedChoiceText, CompilerError>
         };
         let choice_only_text = format!("{choice_only_text}{display_suffix}");
         let display = format!("{start_text}{choice_only_text}");
-        let selected_text = if end_text.is_empty() {
+        let selected_text = if end_text.is_empty() && has_space_before_divert {
+            format!("{} ", start_text.trim_end())
+        } else if end_text.is_empty() {
             start_text.trim_end().to_owned()
         } else if start_text.trim().is_empty() {
             end_text
