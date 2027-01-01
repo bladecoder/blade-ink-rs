@@ -222,8 +222,11 @@ fn emit_switch_conditional(
     let mut branch_bodies: Vec<EmittedContainer> = Vec::new();
     for (branch_index, (_, body_nodes)) in branches.iter().enumerate() {
         let branch_array_index = switch_index + preamble_len + branch_index;
-        let branch_scope =
-            scope.conditional_branch(&format!("{branch_array_index}.b"));
+        // Every branch starts with a "pop", which shifts its content by one.
+        let branch_scope = EmitScope {
+            param_offset: 1,
+            ..scope.conditional_branch(&format!("{branch_array_index}.b"))
+        };
         let mut body = emit_nodes(body_nodes, &branch_scope, context)?;
         body.push(json!({"->": exit_target}));
         branch_bodies.push(body);
