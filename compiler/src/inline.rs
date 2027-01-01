@@ -151,6 +151,15 @@ pub fn parse_dynamic_string(input: &str) -> Result<DynamicString, CompilerError>
     let mut chars = input.char_indices().peekable();
 
     while let Some((index, ch)) = chars.next() {
+        if input[index..].starts_with("<>") {
+            if !text.is_empty() {
+                parts.push(DynamicStringPart::Text(std::mem::take(&mut text)));
+            }
+            parts.push(DynamicStringPart::Glue);
+            chars.next();
+            continue;
+        }
+
         if ch == '{' {
             let end = find_matching_brace(input, index).ok_or_else(|| {
                 CompilerError::invalid_source("unterminated inline brace expression".to_owned())

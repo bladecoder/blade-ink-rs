@@ -245,7 +245,9 @@ fn emit_expression_ctx(
             let has_expressions = dynamic.parts.iter().any(|p| {
                 matches!(
                     p,
-                    DynamicStringPart::Expression(_) | DynamicStringPart::Sequence(_)
+                    DynamicStringPart::Glue
+                        | DynamicStringPart::Expression(_)
+                        | DynamicStringPart::Sequence(_)
                 )
             });
             if !has_expressions {
@@ -270,6 +272,7 @@ fn emit_expression_ctx(
                                 out.push(json!(format!("^{t}")));
                             }
                         }
+                        DynamicStringPart::Glue => out.push(json!("<>")),
                         DynamicStringPart::Expression(expr) => {
                             out.push(json!("ev"));
                             emit_expression_ctx(expr, out, context, scope);
@@ -493,6 +496,10 @@ fn emit_dynamic_string_parts(
             if !text.is_empty() {
                 out.push(json!(format!("^{text}")));
             }
+            emit_dynamic_string_parts(&parts[1..], out, scope, context)
+        }
+        DynamicStringPart::Glue => {
+            out.push(json!("<>"));
             emit_dynamic_string_parts(&parts[1..], out, scope, context)
         }
         DynamicStringPart::Expression(expression) => {

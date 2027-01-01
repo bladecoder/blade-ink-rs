@@ -162,3 +162,30 @@ A line.
     assert_eq!("A line.\nAnother line.\n", story.continue_maximally()?);
     Ok(())
 }
+
+#[test]
+fn glue_in_choice_text_test() -> Result<(), StoryError> {
+    let ink_source = "
+* I cheered <>
+* [Wait <>] I waited <>
+- with joy.
+-> END
+";
+    let json_string = Compiler::new().compile(ink_source).unwrap();
+
+    for (index, (choice_text, selected_text)) in [
+        ("I cheered", "I cheered with joy.\n"),
+        ("Wait", "I waited with joy.\n"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut story = Story::new(&json_string)?;
+        story.continue_maximally()?;
+        assert_eq!(choice_text, story.get_current_choices()[index].text);
+        story.choose_choice_index(index)?;
+        assert_eq!(selected_text, story.continue_maximally()?);
+    }
+
+    Ok(())
+}
