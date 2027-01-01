@@ -240,7 +240,7 @@ fn non_text_in_choice_inner_content_test() -> Result<(), StoryError> {
 #[test]
 fn logic_in_choices_test() -> Result<(), StoryError> {
     let ink = r#"
-* 'Hello {name()}[, your name is {name()}.],' I said, knowing full well that his name was {name()}.
+* 'Hello {name()}[, your name is {name()}.'],' I said, knowing full well that his name was {name()}.
 -> DONE
 
 == function name ==
@@ -684,5 +684,35 @@ fn strings_in_choices_test() -> Result<(), StoryError> {
 
     story.choose_choice_index(0)?;
     assert_eq!("test1 test4\n", &story.continue_maximally()?);
+    Ok(())
+}
+
+#[test]
+fn punctuation_around_choice_brackets_test() -> Result<(), StoryError> {
+    let ink_source = r#"
+* "I am tired[."]," I said.
+* 'Ah[.]' he said.
+* Say (one[ or two]) things.
+* 'Wait[]' he said.
+* Look [around] up.
+- -> END
+"#;
+    let json_string = Compiler::new().compile(ink_source).unwrap();
+
+    let expected = [
+        (r#""I am tired.""#, r#""I am tired," I said."#),
+        ("'Ah.", "'Ah' he said."),
+        ("Say (one or two", "Say (one) things."),
+        ("'Wait", "'Wait' he said."),
+        ("Look around", "Look up."),
+    ];
+    for (index, (choice_text, selected_text)) in expected.into_iter().enumerate() {
+        let mut story = Story::new(&json_string)?;
+        story.continue_maximally()?;
+        assert_eq!(choice_text, story.get_current_choices()[index].text);
+        story.choose_choice_index(index)?;
+        assert_eq!(format!("{selected_text}\n"), story.continue_maximally()?);
+    }
+
     Ok(())
 }

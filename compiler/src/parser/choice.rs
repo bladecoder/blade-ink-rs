@@ -370,10 +370,10 @@ pub fn parse_choice_text(input: &str) -> Result<ParsedChoiceText, CompilerError>
         let (start_text, start_tags) = split_text_and_tags(&display)?;
         let selected = if suffix.is_empty() {
             Some(display.clone())
-        } else if suffix.starts_with(|c: char| c.is_ascii_punctuation() && c != '"' && c != '\'') {
-            Some(format!("{display}{suffix}"))
-        } else {
+        } else if before.ends_with(char::is_whitespace) || after.starts_with(char::is_whitespace) {
             Some(format!("{display} {suffix}"))
+        } else {
+            Some(format!("{display}{suffix}"))
         };
         let (selected_text, selected_tags) =
             split_text_and_tags(selected.as_deref().unwrap_or(""))?;
@@ -397,36 +397,23 @@ pub fn parse_choice_text(input: &str) -> Result<ParsedChoiceText, CompilerError>
     {
         let close = open + 1 + close_rel;
         let start = &trimmed[..open];
-        let choice_only = trimmed[open + 1..close].trim();
-        let end = trimmed[close + 1..].trim_start();
+        let choice_only = trimmed[open + 1..close].trim_end();
+        let raw_end = &trimmed[close + 1..];
+        let end = raw_end.trim_start();
+        let has_space = start.ends_with(char::is_whitespace) || end.len() < raw_end.len();
         let (end, inline_target) = split_inline_choice_divert(end)?;
         let (start_text, start_tags) = split_text_and_tags(start)?;
         let (choice_only_text, choice_only_tags) = split_text_and_tags(choice_only)?;
         let (end_text, end_tags) = split_text_and_tags(end)?;
-        // Append closing punctuation from `end` to choice_only_text only when the
-        // `end` segment is plain text that starts with closing punctuation (like `."` or `,'`).
-        // Do NOT pull chars from an expression like `{foo}`.
-        let display_suffix: String = if !end.trim_start().starts_with('{') {
-            end_text
-                .chars()
-                .take_while(|c| c.is_ascii_punctuation())
-                .filter(|c| matches!(c, '\'' | '"' | ')' | ']'))
-                .collect()
-        } else {
-            String::new()
-        };
-        let choice_only_text = format!("{choice_only_text}{display_suffix}");
         let display = format!("{start_text}{choice_only_text}");
         let selected_text = if end_text.is_empty() {
             start_text.trim_end().to_owned()
         } else if start_text.trim().is_empty() {
             end_text
-        } else if end_text
-            .starts_with(|c: char| c.is_ascii_punctuation() && c != '"' && c != '\'' && c != '{')
-        {
-            format!("{}{}", start_text.trim_end(), end_text)
-        } else {
+        } else if has_space {
             format!("{} {}", start_text.trim_end(), end_text)
+        } else {
+            format!("{start_text}{end_text}")
         };
         let mut selected_tags = start_tags.clone();
         selected_tags.extend(end_tags);
